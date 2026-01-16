@@ -6,6 +6,8 @@ from docx.shared import Pt, Inches
 from docx.oxml.ns import qn
 from datetime import datetime
 import os
+import threading
+import pyperclip
 
 
 class TextToWordConverter:
@@ -13,13 +15,19 @@ class TextToWordConverter:
         self.root = root
         self.root.title("文本转Word工具")
         self.root.geometry("800x600")
-        
-        # 创建界面
+
+        # 创建界面（先创建界面，这样才能初始化 status_var）
         self.create_widgets()
+
+        # 启动全局热键监听线程
+        self.start_global_hotkey()
+
+        # 设置窗口置顶并最小化到托盘（可选）
+        # self.root.attributes('-topmost', True)
     
     def create_widgets(self):
         # 标签
-        label = tk.Label(self.root, text="请粘贴文本内容:", font=("Arial", 12))
+        label = tk.Label(self.root, text="请粘贴文本内容: (快捷键 Shift+1: 粘贴并导出)", font=("Arial", 12))
         label.pack(pady=10)
         
         # 文本框
@@ -187,31 +195,31 @@ class TextToWordConverter:
     
     def export_to_word(self):
         text = self.text_area.get(1.0, tk.END).strip()
-        
+
         if not text:
             messagebox.showwarning("警告", "请先输入或粘贴文本内容！")
             return
-        
+
         try:
             # 提取信息
             time_str, publisher, title = self.extract_info(text)
-            
+
             # 清理文件名
             clean_time = time_str.replace('-', '')
             clean_publisher = self.sanitize_filename(publisher)
             clean_title = self.sanitize_filename(title)
-            
+
             # 生成文件名
             filename = f"{clean_time}_{clean_publisher}_{clean_title}.docx"
-            
+
             # 创建Word文档
             doc = Document()
-            
+
             # 设置默认字体为宋体
             doc.styles['Normal'].font.name = '宋体'
             doc.styles['Normal']._element.rPr.rFonts.set(qn('w:eastAsia'), '宋体')
             doc.styles['Normal'].font.size = Pt(11)
-            
+
             # 添加标题
             if title and title != "无标题":
                 title_para = doc.add_paragraph()
@@ -222,25 +230,79 @@ class TextToWordConverter:
                 title_run._element.rPr.rFonts.set(qn('w:eastAsia'), '黑体')
                 title_para.alignment = 1  # 居中
                 doc.add_paragraph()
-            
+
             # 添加内容
             paragraphs = text.split('\n')
             for para in paragraphs:
                 para = para.strip()
                 if para:
                     doc.add_paragraph(para)
-            
+
             # 保存文档
             doc.save(filename)
 
             # 清空文本框
             self.text_area.delete(1.0, tk.END)
             self.status_var.set(f"成功导出: {filename}")
-            
+
         except Exception as e:
             error_msg = f"导出失败: {str(e)}"
             self.status_var.set(error_msg)
             messagebox.showerror("错误", error_msg)
+
+    def quick_export(self, event=None):
+        """快捷键 Ctrl+1: 粘贴 + 导出Word 一步执行"""
+        # 在主线程中执行
+        self.root.after(0, self._quick_export_main)
+
+    def _quick_export_main(self):
+        """在主线程中执行的快速导出"""
+        try:
+            # 从剪贴板获取文本
+            clipboard_text = pyperclip.paste()
+            if not clipboard_text or not clipboard_text.strip():
+                self.status_var.set("剪贴板为空，无法导出")
+                return
+
+            # 将文本放入文本框
+            self.text_area.delete(1.0, tk.END)
+            self.text_area.insert(1.0, clipboard_text)
+            self.status_var.set("已获取剪贴板内容，正在导出...")
+
+            # 延迟一下让界面更新，然后导出
+            self.root.after(100, self.export_to_word)
+        except Exception as e:
+            self.status_var.set(f"获取剪贴板失败: {str(e)}")
+
+    def start_global_hotkey(self):
+        """启动全局热键监听"""
+        try:
+            import keyboard
+
+            def on_hotkey():
+                """全局热键回调"""
+                self.quick_export()
+
+            # 注册全局热键 Shift+1
+            keyboard.add_hotkey('shift+1', on_hotkey)
+
+            self.status_var.set("全局热键 Shift+1 已启用 (可在任意界面使用)")
+
+            # 在后台线程中保持监听
+            def keep_alive():
+                while True:
+                    keyboard.wait('shift+1')
+
+            threading.Thread(target=keep_alive, daemon=True).start()
+
+        except ImportError:
+            self.status_var.set("未安装keyboard库，仅支持窗口内 Shift+1")
+            # 回退到窗口内快捷键
+            self.root.bind('<Shift-1>', self.quick_export)
+        except Exception as e:
+            self.status_var.set(f"全局热键启动失败: {str(e)}，使用窗口内 Shift+1")
+            # 回退到窗口内快捷键
+            self.root.bind('<Shift-1>', self.quick_export)
 
 
 def main():
