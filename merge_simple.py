@@ -11,7 +11,7 @@ if sys.platform == 'win32':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
 
-def merge_country_files(input_dir='国家层面', output_file='国家政策汇总.docx'):
+def merge_country_files(input_dir='地方层面', output_file='地方政策汇总.docx'):
     """
     合并国家层面的所有Word文件，按文件名倒序排列，保留原格式
     """
@@ -93,7 +93,7 @@ def merge_country_files(input_dir='国家层面', output_file='国家政策汇�
 if __name__ == "__main__":
     import sys
 
-    input_dir = sys.argv[1] if len(sys.argv) > 1 else '国家层面'
-    output_file = sys.argv[2] if len(sys.argv) > 2 else '国家政策汇总.docx'
+    input_dir = sys.argv[1] if len(sys.argv) > 1 else '地方层面'
+    output_file = sys.argv[2] if len(sys.argv) > 2 else '地方政策汇总.docx'
 
     merge_country_files(input_dir, output_file)
