@@ -232,9 +232,10 @@ class TextToWordConverter:
             
             # 保存文档
             doc.save(filename)
-            
+
+            # 清空文本框
+            self.text_area.delete(1.0, tk.END)
             self.status_var.set(f"成功导出: {filename}")
-            messagebox.showinfo("成功", f"文档已保存为:\n{filename}\n\n文件路径: {os.path.abspath(filename)}")
             
         except Exception as e:
             error_msg = f"导出失败: {str(e)}"
